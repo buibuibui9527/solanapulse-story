@@ -35,15 +35,17 @@ await check("2/4 /health endpoint", async () => {
 
 await check("3/4 /api/story (CoinGecko Categories + Public SOL Treasuries + Solana RPC)", async () => {
   const d = await (await fetch(`${BASE}/api/story`)).json();
-  if (!d.chainPulse?.epoch || !d.editorialMarkdown) throw new Error("Missing chain/story");
-  return `epoch=${d.chainPulse.epoch}, tps=${d.chainPulse.avgTps}, solCompanies=${d.solCompanies?.length || 0}, sectors=${d.sectors?.length || 0}`;
+  if (!d.chainPulse?.epoch || !d.editorialMarkdown || (d.sectors?.length || 0) < 5 || (d.solCompanies?.length || 0) < 4) {
+    throw new Error(`Incomplete story: sectors=${d.sectors?.length}, companies=${d.solCompanies?.length}`);
+  }
+  return `epoch=${d.chainPulse.epoch}, tps=${d.chainPulse.avgTps}, sol=$${d.solPriceUsd}, solCompanies=${d.solCompanies.length}, sectors=${d.sectors.length}`;
 });
 
 await check("4/4 /embed/narrative-chart.svg Live Embeddable SVG", async () => {
   const r = await fetch(`${BASE}/embed/narrative-chart.svg`);
   const t = await r.text();
-  if (r.status !== 200 || !t.includes("<svg") || !t.includes("Powered by CoinGecko API")) throw new Error("Invalid SVG");
-  return `HTTP 200, ${t.length} bytes SVG`;
+  if (r.status !== 200 || !t.includes("<svg") || !t.includes("<rect x=") || t.length < 1500) throw new Error(`Incomplete SVG (${t.length}B)`);
+  return `HTTP 200, ${t.length} bytes SVG with live sector bars`;
 });
 
 console.log(`\n========== SUMMARY: ${passed}/${passed + failed} PASS ==========`);
